@@ -54,9 +54,6 @@ class TestSalesOrder(AccountsTestMixin, ERPNextTestSuite):
 	def setUp(self):
 		self.create_customer("_Test Customer Credit")
 
-	def tearDown(self):
-		frappe.db.rollback()
-
 	def test_sales_order_with_product_bundle_for_partial_material_request(self):
 		product_bundle = make_product_bundle(
 			"_Test Product Bundle Item", ["_Test Item", "_Test Item Home Desktop 100"]
