@@ -36,7 +36,20 @@
   "enable_discount_accounting",
   "allow_zero_qty_in_quotation",
   "allow_zero_qty_in_sales_order",
+<<<<<<< HEAD
   "set_zero_rate_for_expired_batch"
+=======
+  "set_zero_rate_for_expired_batch",
+  "section_break_avhb",
+  "enable_utm",
+  "experimental_section",
+  "use_legacy_js_reactivity",
+  "subcontracting_inward_tab",
+  "section_break_zwh6",
+  "allow_delivery_of_overproduced_qty",
+  "column_break_mla9",
+  "deliver_scrap_items"
+>>>>>>> 70b401e610 (feat(selling-settings): add checkbox to recalculate payment date)
  ],
  "fields": [
   {
@@ -232,6 +245,38 @@
    "fieldname": "set_zero_rate_for_expired_batch",
    "fieldtype": "Check",
    "label": "Set Incoming Rate as Zero for Expired Batch"
+<<<<<<< HEAD
+=======
+  },
+  {
+   "default": "0",
+   "description": "Manage sales partner's and sales team's commissions",
+   "fieldname": "enable_tracking_sales_commissions",
+   "fieldtype": "Check",
+   "label": "Enable tracking sales commissions"
+  },
+  {
+   "fieldname": "section_break_avhb",
+   "fieldtype": "Section Break",
+   "label": "Analytics"
+  },
+  {
+   "default": "0",
+   "description": "Enable Urchin Tracking Module parameters in Quotation, Sales Order, Sales Invoice, POS Invoice, Lead,  and Delivery Note.",
+   "documentation_url": "https://en.wikipedia.org/wiki/UTM_parameters",
+   "fieldname": "enable_utm",
+   "fieldtype": "Check",
+   "label": "Enable UTM"
+<<<<<<< HEAD
+  },
+  {
+   "default": "1",
+   "fieldname": "automatically_fetch_payment_terms_from_quotation",
+   "fieldtype": "Check",
+   "label": "Automatically Fetch Payment Terms from Quotation"
+>>>>>>> 70b401e610 (feat(selling-settings): add checkbox to recalculate payment date)
+=======
+>>>>>>> 99ed1c34f3 (fix: fetch payment terms from quotation)
   }
  ],
  "grid_page_length": 50,
@@ -240,7 +285,15 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
+<<<<<<< HEAD
+<<<<<<< HEAD
  "modified": "2026-01-24 00:04:33.105916",
+=======
+ "modified": "2026-02-18 21:25:56.307468",
+>>>>>>> 8b9e02fd44 (fix: set default to 1)
+=======
+ "modified": "2026-02-27 00:47:46.003305",
+>>>>>>> 99ed1c34f3 (fix: fetch payment terms from quotation)
  "modified_by": "Administrator",
  "module": "Selling",
  "name": "Selling Settings",
