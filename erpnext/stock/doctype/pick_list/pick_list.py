@@ -100,7 +100,6 @@ class PickList(TransactionBase):
 		self.validate_expired_batches()
 		self.validate_for_qty()
 		self.validate_stock_qty()
-		self.validate_warehouses()
 		self.check_serial_no_status()
 		self.validate_with_previous_doc()
 
@@ -111,6 +110,7 @@ class PickList(TransactionBase):
 
 		if self.get("locations"):
 			self.validate_sales_order_percentage()
+			self.validate_warehouses()
 
 	def validate_stock_qty(self):
 		from erpnext.stock.doctype.batch.batch import get_batch_qty
@@ -162,7 +162,7 @@ class PickList(TransactionBase):
 			if company != self.company:
 				frappe.throw(
 					_(
-						"Row {0}: Warehouse {1} is linked to company {2}. Please select an warehouse belonging to company {3}."
+						"Row {0}: Warehouse {1} is linked to company {2}. Please select a warehouse belonging to company {3}."
 					).format(
 						location.idx,
 						frappe.bold(location.warehouse),
