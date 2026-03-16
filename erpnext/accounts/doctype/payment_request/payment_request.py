@@ -3,6 +3,7 @@ import json
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.query_builder import Criterion
 from frappe.query_builder.functions import Sum
 from frappe.utils import flt, nowdate
 from frappe.utils.background_jobs import enqueue
@@ -1162,10 +1163,10 @@ def get_available_payment_schedules(reference_doctype, reference_name):
 
 	if get_existing_payment_entry(reference_name):
 		return []
-
+	if get_return_invoices(reference_doctype, reference_name):
+		return []
 	existing_refs = get_existing_payment_references(reference_name)
 	existing_ids = {r["payment_schedule"] for r in existing_refs if r.get("payment_schedule")}
-
 	return [r for r in ref_doc.payment_schedule if r.name not in existing_ids]
 
 
@@ -1192,3 +1193,41 @@ def get_existing_payment_references(reference_name):
 	).run(as_dict=True)
 
 	return result
+
+
+def get_return_invoices(reference_doctype, reference_name):
+	doc = frappe.qb.DocType(reference_doctype)
+	pe = frappe.qb.DocType("Payment Entry Reference")
+
+	conditions = [
+		doc.docstatus == 1,
+		doc.is_return == 1,
+		doc.return_against == reference_name,
+		doc.outstanding_amount == 0,
+	]
+
+	# fetch return invoices
+	return_invoices = (
+		frappe.qb.from_(doc)
+		.select(
+			doc.name.as_("voucher_no"),
+			doc.base_grand_total.as_("return_amount"),
+		)
+		.where(Criterion.all(conditions))
+	).run(as_dict=True)
+
+	if not return_invoices:
+		return False
+
+	total_return_amount = sum(abs(flt(d.return_amount)) for d in return_invoices)
+
+	payment_sum = (
+		frappe.qb.from_(pe)
+		.select(Sum(pe.allocated_amount).as_("paid_amount"))
+		.where((pe.reference_name.isin([d.voucher_no for d in return_invoices])) & (pe.docstatus == 1))
+	).run(as_dict=True)
+
+	paid_amount = flt(payment_sum[0].paid_amount) if payment_sum and payment_sum[0].paid_amount else 0
+	if paid_amount == total_return_amount or paid_amount == 0:
+		return False
+	return True
