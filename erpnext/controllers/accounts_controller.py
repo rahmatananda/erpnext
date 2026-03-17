@@ -184,7 +184,7 @@ class AccountsController(TransactionBase):
 			against_voucher_outstanding = frappe.get_value(
 				self.doctype, self.return_against, "outstanding_amount"
 			)
-			document_type = "Credit Note" if self.doctype == "Sales Invoice" else "Debit Note"
+			document_type = _("Credit Note") if self.doctype == "Sales Invoice" else _("Debit Note")
 
 			msg = ""
 			if self.get("update_outstanding_for_self"):
@@ -808,8 +808,15 @@ class AccountsController(TransactionBase):
 
 			for row in self.get("items"):
 				if not row.get(field):
-					msg = f"At Row {row.idx}: The field {bold(label)} is mandatory for internal transfer"
-					frappe.throw(_(msg), title=_("Internal Transfer Reference Missing"))
+					translated_label = (
+						_("Delivery Note Item")
+						if self.doctype == "Purchase Receipt"
+						else _("Sales Invoice Item")
+					)
+					msg = _("At Row {0}: The field {1} is mandatory for internal transfer").format(
+						row.idx, bold(translated_label)
+					)
+					frappe.throw(msg, title=_("Internal Transfer Reference Missing"))
 
 	def validate_internal_transaction(self):
 		if not cint(frappe.get_single_value("Accounts Settings", "maintain_same_internal_transaction_rate")):
