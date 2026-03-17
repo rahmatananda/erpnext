@@ -661,12 +661,14 @@ erpnext.buying.PurchaseOrderController = class PurchaseOrderController extends (
 
 	items_add(doc, cdt, cdn) {
 		var row = frappe.get_doc(cdt, cdn);
+		var field_copy = ["project"];
 		if (doc.schedule_date) {
 			row.schedule_date = doc.schedule_date;
 			refresh_field("schedule_date", cdn, "items");
 		} else {
-			this.frm.script_manager.copy_from_first_row("items", row, ["schedule_date"]);
+			field_copy.push("schedule_date");
 		}
+		this.frm.script_manager.copy_from_first_row("items", row, field_copy);
 	}
 
 	unhold_purchase_order() {
