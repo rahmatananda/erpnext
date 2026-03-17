@@ -16,7 +16,9 @@ from erpnext.selling.doctype.sales_order.sales_order import make_sales_invoice
 from erpnext.setup.setup_wizard.operations.install_fixtures import create_bank_account
 
 
+@frappe.whitelist()
 def setup_demo_data():
+	frappe.only_for("System Manager")
 	from frappe.utils.telemetry import capture
 
 	capture("demo_data_creation_started", "erpnext")
@@ -25,7 +27,6 @@ def setup_demo_data():
 		process_masters()
 		make_transactions(company)
 		frappe.cache.delete_keys("bootinfo")
-		frappe.publish_realtime("demo_data_complete")
 	except Exception:
 		frappe.log_error("Failed to create demo data")
 		capture("demo_data_creation_failed", "erpnext", properties={"exception": frappe.get_traceback()})
@@ -95,6 +96,7 @@ def create_demo_record(doctype):
 
 def make_transactions(company):
 	frappe.db.set_single_value("Stock Settings", "allow_negative_stock", 1)
+
 	from erpnext.accounts.utils import FiscalYearError
 
 	try:
@@ -162,7 +164,6 @@ def convert_order_to_invoices():
 
 			if invoice.get("payment_schedule"):
 				invoice.payment_schedule[0].due_date = order.transaction_date
-
 			invoice.update_stock = 1
 			invoice.submit()
 
