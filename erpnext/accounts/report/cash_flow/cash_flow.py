@@ -211,7 +211,7 @@ def get_account_type_based_gl_data(company, filters=None):
 	if filters.include_default_book_entries:
 		company_fb = frappe.get_cached_value("Company", company, "default_finance_book")
 		cond = """ AND (finance_book in ({}, {}, '') OR finance_book IS NULL)
-			""".format(
+            """.format(
 			frappe.db.escape(filters.finance_book),
 			frappe.db.escape(company_fb),
 		)
@@ -226,12 +226,12 @@ def get_account_type_based_gl_data(company, filters=None):
 
 	gl_sum = frappe.db.sql_list(
 		f"""
-		select sum(credit) - sum(debit)
-		from `tabGL Entry`
-		where company=%(company)s and posting_date >= %(start_date)s and posting_date <= %(end_date)s
-			and voucher_type != 'Period Closing Voucher'
-			and account in ( SELECT name FROM tabAccount WHERE account_type = %(account_type)s) {cond}
-	""",
+        select sum(credit) - sum(debit)
+        from `tabGL Entry`
+        where company=%(company)s and posting_date >= %(start_date)s and posting_date <= %(end_date)s
+            and voucher_type != 'Period Closing Voucher'
+            and account in ( SELECT name FROM tabAccount WHERE account_type = %(account_type)s) {cond}
+    """,
 		filters,
 	)
 
@@ -251,8 +251,8 @@ def get_start_date(period, accumulated_values, company):
 
 def add_total_row_account(out, data, label, period_list, currency, summary_data, filters, consolidated=False):
 	total_row = {
-		"section_name": "'" + _("{0}").format(label) + "'",
-		"section": "'" + _("{0}").format(label) + "'",
+		"account_name": "'" + _(label) + "'",
+		"section": "'" + _(label) + "'",
 		"currency": currency,
 	}
 
@@ -263,7 +263,7 @@ def add_total_row_account(out, data, label, period_list, currency, summary_data,
 		period_list = get_filtered_list_for_consolidated_report(filters, period_list)
 
 	for row in data:
-		if row.get("parent_section"):
+		if row.get("parent_account"):
 			for period in period_list:
 				key = period if consolidated else period["key"]
 				total_row.setdefault(key, 0.0)
@@ -274,7 +274,8 @@ def add_total_row_account(out, data, label, period_list, currency, summary_data,
 			total_row["total"] += row["total"]
 
 	out.append(total_row)
-	out.append({})
+	spacer = {"account_name": "", "currency": "", "total": None}
+	out.append(spacer)
 
 	return total_row
 
@@ -305,7 +306,10 @@ def show_opening_and_closing_balance(out, period_list, currency, net_change_in_c
 	opening_balance["total"] = opening_balance[period_list[0]["key"]]
 	closing_balance["total"] = closing_balance[period_list[-1]["key"]]
 
-	out.extend([opening_balance, net_change_in_cash, closing_balance, {}])
+	spacer = {"section_name": "", "section": "", "currency": "", "total": None}
+	for period in period_list:
+		spacer[period["key"]] = None
+	out.extend([opening_balance, net_change_in_cash, closing_balance, spacer])
 
 
 def get_opening_balance(company, period_list, filters):
@@ -349,7 +353,7 @@ def get_net_income(company, period_list, filters):
 	for root_type in ["Income", "Expense"]:
 		for root in frappe.db.sql(
 			"""select lft, rgt from tabAccount
-				where root_type=%s and ifnull(parent_account, '') = ''""",
+                where root_type=%s and ifnull(parent_account, '') = ''""",
 			root_type,
 			as_dict=1,
 		):
