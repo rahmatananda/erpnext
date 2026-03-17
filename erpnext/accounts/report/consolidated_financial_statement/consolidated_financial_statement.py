@@ -439,9 +439,17 @@ def calculate_values(accounts_by_name, gl_entries_by_account, companies, filters
 
 def accumulate_values_into_parents(accounts, accounts_by_name, companies):
 	"""accumulate children's values in parent accounts"""
+	skipped_accounts = []
+
 	for d in reversed(accounts):
 		if d.parent_account:
 			account = d.parent_account_name
+
+			# Skip if parent_account_name is None or not in accounts_by_name
+			# This can happen when parent account wasn't fetched (different company/root_type)
+			if not account or account not in accounts_by_name:
+				skipped_accounts.append(d)
+				continue
 
 			for company in companies:
 				accounts_by_name[account][company] = accounts_by_name[account].get(company, 0.0) + d.get(
@@ -455,6 +463,21 @@ def accumulate_values_into_parents(accounts, accounts_by_name, companies):
 			accounts_by_name[account]["opening_balance"] = accounts_by_name[account].get(
 				"opening_balance", 0.0
 			) + d.get("opening_balance", 0.0)
+
+	if skipped_accounts:
+		account_names = ", ".join(d.account_name for d in skipped_accounts[:5])
+		if len(skipped_accounts) > 5:
+			account_names += f" and {len(skipped_accounts) - 5} more"
+
+		frappe.msgprint(
+			_(
+				"Some accounts could not be consolidated because their parent account group "
+				"is not present in the consolidated view: {0}. "
+				"Ensure the Chart of Accounts group structure matches between parent and child companies."
+			).format(account_names),
+			title=_("Accounts Skipped"),
+			indicator="orange",
+		)
 
 
 def get_account_heads(root_type, companies, filters):
@@ -705,6 +728,13 @@ def validate_entries(key, entry, accounts_by_name, accounts):
 		if args.parent_account:
 			parent_args = get_account_details(args.parent_account)
 
+			# Build parent_account_name using the same format as account_key
+			# (with account_number prefix if present) to match accounts_by_name keys
+			if parent_args.account_number:
+				parent_account_name = f"{parent_args.account_number} - {parent_args.account_name}"
+			else:
+				parent_account_name = parent_args.account_name
+
 			args.update(
 				{
 					"lft": parent_args.lft + 1,
@@ -712,7 +742,7 @@ def validate_entries(key, entry, accounts_by_name, accounts):
 					"indent": 3,
 					"root_type": parent_args.root_type,
 					"report_type": parent_args.report_type,
-					"parent_account_name": parent_args.account_name,
+					"parent_account_name": parent_account_name,
 					"company_wise_opening_bal": defaultdict(float),
 				}
 			)
