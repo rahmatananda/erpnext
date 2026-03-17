@@ -131,14 +131,38 @@ def update_status_for_contracts():
 	Run the daily hook to update the statuses for all signed
 	and submitted Contracts
 	"""
+	batch_size = 1000
+	processed = 0
+	while True:
+		contracts = frappe.get_all(
+			"Contract",
+			filters={"is_signed": True, "docstatus": 1},
+			fields=["name", "start_date", "end_date", "status"],
+			limit_start=processed,
+			limit_page_length=batch_size,
+		)
 
-	contracts = frappe.get_all(
-		"Contract",
-		filters={"is_signed": True, "docstatus": 1},
-		fields=["name", "start_date", "end_date"],
-	)
+		if not contracts:
+			break
 
-	for contract in contracts:
-		status = get_status(contract.get("start_date"), contract.get("end_date"))
+		activate_contracts = {}
+		inactivate_contracts = {}
 
-		frappe.db.set_value("Contract", contract.get("name"), "status", status)
+		for contract in contracts:
+			status = get_status(contract.get("start_date"), contract.get("end_date"))
+
+			if contract.get("status") != status:
+				if status == "Active":
+					activate_contracts[contract.get("name")] = {"status": status}
+				else:
+					inactivate_contracts[contract.get("name")] = {"status": status}
+
+		if activate_contracts:
+			frappe.db.bulk_update("Contract", activate_contracts)
+			activate_contracts = {}
+
+		if inactivate_contracts:
+			frappe.db.bulk_update("Contract", inactivate_contracts)
+			inactivate_contracts = {}
+
+		processed += batch_size
