@@ -157,11 +157,52 @@ class TestTask(ERPNextTestSuite):
 
 		self.assertRaises(ParentIsGroupError, child_task.save)
 
+	def test_parent_task_progress(self):
+		parent_task = create_task(
+			subject="_Test Parent Task",
+			is_group=1,
+		)
+
+		child_task1 = create_task(subject="_Test Child Task1", parent_task=parent_task.name, save=False)
+		child_task1.progress = 30
+		child_task1.save()
+
+		parent_task.reload()
+		self.assertEqual(parent_task.progress, 30)
+
+		child_task2 = create_task(subject="_Test Child Task2", parent_task=parent_task.name, save=False)
+		child_task2.progress = 50
+		child_task2.save()
+
+		parent_task.reload()
+		self.assertEqual(parent_task.progress, 40)
+
 	def test_expected_end_date(self):
 		task = create_task("Testing End Date", add_days(nowdate(), 1), add_days(nowdate(), 5))
 		task.expected_time = 72
 		task.save()
 		self.assertEqual(getdate(task.exp_end_date), getdate(add_days(nowdate(), 5)))
+
+	def test_prev_parent_depends_on(self):
+		parent_task1 = create_task(
+			subject="_Test Parent Task 1",
+			is_group=1,
+		)
+
+		parent_task2 = create_task(
+			subject="_Test Parent Task 2",
+			is_group=1,
+		)
+
+		child_task = create_task(subject="_Test Child Task", parent_task=parent_task1.name, save=True)
+
+		child_task.parent_task = parent_task2.name
+		child_task.save()
+
+		parent_task1.reload()
+		parent_task2.reload()
+		self.assertEqual(parent_task1.depends_on, [])
+		self.assertEqual(parent_task2.depends_on[0].task, child_task.name)
 
 
 def create_task(

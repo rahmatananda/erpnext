@@ -8,7 +8,7 @@ import frappe
 from frappe import _, throw
 from frappe.desk.form.assign_to import clear, close_all_assignments
 from frappe.model.mapper import get_mapped_doc
-from frappe.query_builder.functions import Max, Min, Sum
+from frappe.query_builder.functions import Avg, Max, Min, Sum
 from frappe.utils import add_days, add_to_date, cstr, date_diff, flt, get_link_to_form, getdate, today
 from frappe.utils.data import format_date
 from frappe.utils.nestedset import NestedSet
@@ -90,6 +90,7 @@ class Task(NestedSet):
 		self.validate_completed_on()
 		self.set_default_end_date_if_missing()
 		self.validate_parent_is_group()
+		self.validate_parent_task_project()
 
 	def validate_dates(self):
 		self.validate_from_to_dates("exp_start_date", "exp_end_date")
@@ -158,6 +159,28 @@ class Task(NestedSet):
 		if self.status == "Completed":
 			self.progress = 100
 
+	def update_parent_progress(self):
+		doc_before_save = self.get_doc_before_save()
+		if (
+			doc_before_save
+			and doc_before_save.parent_task
+			and doc_before_save.parent_task != self.parent_task
+		):
+			self.set_parent_progress(doc_before_save.parent_task)
+
+		if self.parent_task:
+			self.set_parent_progress(self.parent_task)
+
+	def set_parent_progress(self, parent_task):
+		Task = frappe.qb.DocType("Task")
+		avg_progress = (
+			frappe.qb.from_(Task).select(Avg(Task.progress)).where(Task.parent_task == parent_task)
+		).run()[0][0] or 0
+
+		doc = frappe.get_doc("Task", parent_task)
+		doc.progress = avg_progress
+		doc.save()
+
 	def validate_dependencies_for_template_task(self):
 		if self.is_template:
 			self.validate_parent_template_task()
@@ -196,6 +219,12 @@ class Task(NestedSet):
 					ParentIsGroupError,
 				)
 
+	def validate_parent_task_project(self):
+		if self.parent_task and self.project:
+			parent_proj = frappe.get_value("Task", self.parent_task, "project")
+			if self.project != parent_proj:
+				self.parent_task = ""
+
 	def update_depends_on(self):
 		depends_on_tasks = ""
 		for d in self.depends_on:
@@ -213,6 +242,7 @@ class Task(NestedSet):
 		self.update_project()
 		self.unassign_todo()
 		self.populate_depends_on()
+		self.update_parent_progress()
 
 	def unassign_todo(self):
 		if self.status == "Completed":
@@ -301,6 +331,8 @@ class Task(NestedSet):
 			return True
 
 	def populate_depends_on(self):
+		TaskDependsOn = frappe.qb.DocType("Task Depends On")
+
 		if self.parent_task:
 			parent = frappe.get_doc("Task", self.parent_task)
 			if self.name not in [row.task for row in parent.depends_on]:
@@ -308,6 +340,16 @@ class Task(NestedSet):
 					"depends_on", {"doctype": "Task Depends On", "task": self.name, "subject": self.subject}
 				)
 				parent.save()
+
+		doc_before_save = self.get_doc_before_save()
+		if (
+			doc_before_save
+			and doc_before_save.parent_task
+			and doc_before_save.parent_task != self.parent_task
+		):
+			frappe.qb.from_(TaskDependsOn).delete().where(
+				(TaskDependsOn.parent == doc_before_save.parent_task) & (TaskDependsOn.task == self.name)
+			).run()
 
 	def on_trash(self):
 		if check_if_child_exists(self.name):
