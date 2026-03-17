@@ -519,6 +519,8 @@ class BuyingController(SubcontractingController):
 				if account not in tax_accounts:
 					continue
 
+				rate = flt(rate)
+
 				net_rate = item.base_net_amount
 				if item.sales_incoming_rate:
 					net_rate = item.qty * item.sales_incoming_rate
