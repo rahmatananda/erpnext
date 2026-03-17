@@ -1961,9 +1961,22 @@ def show_stock_ledger_preview(company: str, doctype: str, docname: str):
 
 
 def get_accounting_ledger_preview(doc, filters):
+	"""
+	Generate the Accounting Ledger Preview for a document.
+	"""
 	from erpnext.accounts.report.general_ledger.general_ledger import get_columns as get_gl_columns
+	from erpnext.accounts.doctype.accounting_dimension.accounting_dimension import get_accounting_dimensions
 
-	gl_columns, gl_data = [], []
+	if not filters:
+		filters = {}
+
+	include_dimensions_in_preview = frappe.db.get_single_value(
+		"Accounts Settings",
+		"include_dimensions_in_preview"
+	)
+
+	filters["include_dimensions"] = 1 if include_dimensions_in_preview else 0
+
 	fields = [
 		"posting_date",
 		"account",
@@ -1972,10 +1985,19 @@ def get_accounting_ledger_preview(doc, filters):
 		"against",
 		"party_type",
 		"party",
-		"cost_center",
+	]
+
+	if filters["include_dimensions"]:
+		dimensions = get_accounting_dimensions()
+		fields.append("project")
+		fields.extend(dimensions)
+
+	fields.append("cost_center")
+
+	fields.extend([
 		"against_voucher_type",
 		"against_voucher",
-	]
+	])
 
 	doc.docstatus = 1
 
@@ -1983,14 +2005,24 @@ def get_accounting_ledger_preview(doc, filters):
 		doc.update_stock_ledger()
 
 	doc.make_gl_entries()
+
 	columns = get_gl_columns(filters)
+
+	if not any(col.get("fieldname") == "cost_center" for col in columns):
+		columns.append({
+			"label": frappe._("Cost Center"),
+			"fieldname": "cost_center",
+			"fieldtype": "Link",
+			"options": "Cost Center",
+			"width": 100,
+		})
+
 	gl_entries = get_gl_entries_for_preview(doc.doctype, doc.name, fields)
 
 	gl_columns = get_columns(columns, fields)
 	gl_data = get_data(fields, gl_entries)
 
 	return gl_columns, gl_data
-
 
 def get_stock_ledger_preview(doc, filters):
 	from erpnext.stock.report.stock_ledger.stock_ledger import get_columns as get_sl_columns
