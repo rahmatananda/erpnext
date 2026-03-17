@@ -90,7 +90,7 @@ def process_masters():
 
 
 def create_demo_record(doctype):
-	frappe.get_doc(doctype).insert(ignore_permissions=True)
+	frappe.get_doc(doctype).insert(ignore_permissions=True, ignore_links=True)
 
 
 def make_transactions(company):
@@ -222,9 +222,16 @@ def delete_company(company):
 
 
 def read_data_file_using_hooks(doctype):
-	path = os.path.join(os.path.dirname(__file__), "demo_data")
-	with open(os.path.join(path, doctype + ".json")) as f:
-		data = f.read()
+	apps = frappe.get_installed_apps()
+	data = None
+	for app in apps:
+		path = frappe.get_app_path(app, "setup")
+		try:
+			with open(os.path.join(path, "demo_data", doctype + ".json")) as f:
+				data = f.read()
+			break
+		except FileNotFoundError:
+			continue
 
 	return data
 
