@@ -49,4 +49,14 @@ def get_party_type(doctype: str, txt: str, searchfield: str, start: int, page_le
 		params,
 	)
 
+	if not result and txt:
+		# txt may be a translated name — re-run with the same filters but match against translations
+		all_types = frappe.db.sql(
+			f"select name from `tabParty Type` where 1=1 {cond} order by name",
+			params,
+		)
+		search_txt = txt.lower()
+		result = [(name,) for (name,) in all_types if search_txt in frappe._(name).lower()]
+		result = result[int(start) : int(start) + int(page_len)]
+
 	return result or []
