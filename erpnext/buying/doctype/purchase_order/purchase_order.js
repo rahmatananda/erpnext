@@ -30,6 +30,8 @@ frappe.ui.form.on("Purchase Order", {
 				color = "yellow";
 			} else if (doc.qty <= doc.received_qty) {
 				color = "green";
+			} else if (doc.is_closed) {
+				color = "red";
 			} else {
 				color = "orange";
 			}
@@ -346,9 +348,16 @@ erpnext.buying.PurchaseOrderController = class PurchaseOrderController extends (
 								__("Status")
 							);
 						}
+
 						this.frm.add_custom_button(
-							__("Close"),
-							() => this.close_purchase_order(),
+							__("Close Items"),
+							() => this.close_or_reopen_selected_items("Closed"),
+							__("Status")
+						);
+
+						this.frm.add_custom_button(
+							__("Re-open Items"),
+							() => this.close_or_reopen_selected_items("Re-open"),
 							__("Status")
 						);
 					}
@@ -712,9 +721,106 @@ erpnext.buying.PurchaseOrderController = class PurchaseOrderController extends (
 	unclose_purchase_order() {
 		this.frm.cscript.update_status("Re-open", "Submitted");
 	}
-
 	close_purchase_order() {
 		this.frm.cscript.update_status("Close", "Closed");
+	}
+
+	close_or_reopen_selected_items(status) {
+		var me = this;
+		if (status == "Closed") {
+			this.data = this.frm.doc.items
+				.filter((d) => d.qty > flt(d.received_qty) && !d.is_closed)
+				.map((d) => {
+					return {
+						docname: d.name,
+						item_code: d.item_code,
+						qty: d.qty,
+						received_qty: d.received_qty,
+						is_closed: d.is_closed,
+						__checked: 1,
+					};
+				});
+		} else if (status == "Re-open") {
+			this.data = this.frm.doc.items
+				.filter((d) => d.is_closed)
+				.map((d) => {
+					return {
+						docname: d.name,
+						item_code: d.item_code,
+						qty: d.qty,
+						received_qty: d.received_qty,
+						is_closed: d.is_closed,
+						__checked: 1,
+					};
+				});
+		}
+
+		const item_fields = [
+			{
+				fieldtype: "Link",
+				fieldname: "item_code",
+				options: "Item",
+				in_list_view: 1,
+				label: "Item Code",
+				read_only: 1,
+			},
+			{
+				fieldtype: "Float",
+				fieldname: "qty",
+				label: "Qty",
+				read_only: 1,
+				in_list_view: 1,
+			},
+		];
+
+		var d = new frappe.ui.Dialog({
+			title: __("" + status + " Selected Items"),
+			size: "large",
+			fields: [
+				{
+					fieldname: "items",
+					fieldtype: "Table",
+					label: __("Items"),
+					fields: item_fields,
+					cannot_add_row: true,
+					in_place_edit: true,
+					data: me.data,
+					get_data: function () {
+						return me.data;
+					},
+				},
+			],
+			primary_action_label: status == "Closed" ? __("Close") : __("Re-open"),
+			primary_action: function () {
+				let values = d.get_values();
+				let selected_items = (values.items || []).filter((row) => row.__checked);
+
+				if (!selected_items.length) {
+					frappe.msgprint(__("Please select at least one item to " + status.toLowerCase()));
+					return;
+				}
+
+				frappe.call({
+					method: "erpnext.buying.doctype.purchase_order.purchase_order.close_or_reopen_selected_items",
+					args: {
+						purchase_order: me.frm.doc.name,
+						selected_items: JSON.stringify(selected_items),
+						status: status,
+					},
+					callback: function (r) {
+						if (!r.exc) {
+							d.hide();
+							me.frm.reload_doc();
+							frappe.show_alert({
+								message: __("Selected items " + status.toLowerCase() + " successfully"),
+								indicator: "green",
+							});
+						}
+					},
+				});
+			},
+		});
+		d.show();
 	}
 
 	delivered_by_supplier() {
